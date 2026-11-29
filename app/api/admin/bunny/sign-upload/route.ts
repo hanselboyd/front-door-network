@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { authorized, sameOriginMutation } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
+import { canRetryBunnyUpload } from "@/lib/bunny-upload-policy";
 export const runtime = "nodejs";
 const reply = (error:string,status:number) => NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 export async function POST(req:Request) {
@@ -18,7 +19,7 @@ export async function POST(req:Request) {
   if (!res.ok) return reply("Unable to verify Bunny video record.",502);
   const v=await res.json();
   if (String(v.title||"").trim().toLowerCase()!==title.toLowerCase()) return reply("The selected Bunny video title does not match.",409);
-  if (![0,5,8].includes(Number(v.status)) || Number(v.length||0)>0 || Number(v.encodeProgress||0)>0) return reply("Bunny reports status "+v.status+"; this record is not empty or failed. Refresh the catalog before retrying.",409);
+  if (!canRetryBunnyUpload(v)) return reply("Bunny reports status "+v.status+"; this record has media or is processing. Refresh the catalog before retrying.",409);
   const expirationTime=Math.floor(Date.now()/1000)+86400;
   const signature=createHash("sha256").update(libraryId+apiKey+expirationTime+guid).digest("hex");
   return NextResponse.json({libraryId,videoId:guid,expirationTime,signature},{headers:{"Cache-Control":"no-store"}});
