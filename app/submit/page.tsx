@@ -47,7 +47,7 @@ export default function SubmitPage() {
         if(pending.current && pending.current.fingerprint!==fingerprint)throw new Error("Keep the same title, email and files while this upload is pending. Reload to start a different submission.");
         if(!pending.current){
           setStatus("Preparing private review upload...");
-          const r=await fetch("/api/creator/uploads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:payload.filmTitle,video:!!video,size:video?.size||0,rights:payload.rightsConfirmed,aiNative:payload.aiNativeConfirmed})});
+          const r=await fetch("/api/creator/uploads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:payload.filmTitle,email:payload.email,video:!!video,size:video?.size||0,rights:payload.rightsConfirmed,aiNative:payload.aiNativeConfirmed})});
           const body=await r.json();
           if(!r.ok)throw new Error(body.error||"Cannot start upload.");
           pending.current={id:body.id,video:body.video,fingerprint,doneVideo:false,donePoster:false,doneLandscape:false};
