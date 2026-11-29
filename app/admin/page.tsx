@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Upload } from "tus-js-client";
 import { adminHeaders, checkAdminSession, rememberLegacyKey, signOutAdmin, requestActivationEmail, type AccessMode } from "@/lib/admin-client";
 
 type Film = {
@@ -196,21 +197,21 @@ export default function AdminPage() {
     const title = titleInput?.value?.trim();
 
     if (!file) {
-      setMessage("Choose a video file first.");
+      setUploadProgress("Choose a video file first.");
       return;
     }
     if (!title) {
-      setMessage("Enter the film title before uploading.");
+      setUploadProgress("Enter the film title before uploading.");
       return;
     }
 
     const existing = bunnyVideos.find(v => v.guid === selectedBunny);
-    if (selectedBunny && (!existing || existing.title.trim().toLowerCase() !== title.toLowerCase() || ![0,5,8].includes(existing.status ?? -1) || (existing.length ?? 0) > 0 || (existing.encodeProgress ?? 0) > 0)) {
-      setMessage("Selected Bunny record is not an empty or failed upload for this title. Refresh Bunny and select the matching empty record.");
+    if (selectedBunny && (!existing || existing.title.trim().toLowerCase() !== title.toLowerCase())) {
+      setUploadProgress("Select the matching Bunny video record before uploading.");
       return;
     }
     if (!existing && bunnyVideos.some(v => v.title.trim().toLowerCase() === title.toLowerCase())) {
-      setMessage("A matching Bunny record already exists. Select it before retrying instead of creating a duplicate.");
+      setUploadProgress("A matching Bunny record already exists. Select it before retrying instead of creating a duplicate.");
       return;
     }
     if (existing && !window.confirm(`Retry upload to existing Bunny record "${existing.title}"?`)) return;
@@ -237,17 +238,29 @@ export default function AdminPage() {
       if (targetId) targetId.value = created.guid;
       if (targetPlayback && created.playbackUrl) targetPlayback.value = created.playbackUrl;
       setUploadProgress(`Uploading ${file.name} to Bunny...`);
-      const uploadRes = await fetch(`/api/admin/bunny/upload/${created.guid}`, {
-        method: "PUT",
-        headers: adminHeaders(adminKey, "application/octet-stream"),
-        body: file,
+      const signed = await fetch("/api/admin/bunny/sign-upload", {
+        method:"POST",headers:adminHeaders(adminKey,"application/json"),body:JSON.stringify({guid:created.guid,title})
       });
-      const uploadText = await uploadRes.text();
-      let uploaded: any = null;
-      try { uploaded = uploadText ? JSON.parse(uploadText) : null; } catch {}
-      if (!uploadRes.ok) {
-        throw new Error(uploaded?.error || uploadText || "Bunny upload failed.");
-      }
+      const grant = await signed.json();
+      if (!signed.ok) throw new Error(grant.error || "Unable to authorize upload.");
+      await new Promise<void>((resolve,reject) => {
+        const upload = new Upload(file,{
+          endpoint:"https://video.bunnycdn.com/tusupload",
+          headers:{AuthorizationSignature:grant.signature,AuthorizationExpire:String(grant.expirationTime),VideoId:grant.videoId,LibraryId:String(grant.libraryId)},
+          metadata:{filetype:file.type || "video/mp4",title},
+          fingerprint:async () => ["frontdoor",grant.libraryId,grant.videoId,file.name,file.size,file.lastModified].join(":"),
+          chunkSize: 8 * 1024 * 1024,
+          retryDelays:[0,1000,3000,5000,10000,20000],
+          removeFingerprintOnSuccess:true,
+          onError:reject,
+          onProgress:(sent,total) => setUploadProgress("Uploading "+Math.floor(sent/total*100)+"% · "+file.name),
+          onSuccess:()=>resolve(),
+        });
+        upload.findPreviousUploads().then(previous => {
+          if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+          upload.start();
+        }).catch(reject);
+      });
 
       const idInput = document.querySelector<HTMLInputElement>('input[name="bunnyVideoId"]');
       const playbackInput = document.querySelector<HTMLInputElement>('input[name="bunnyPlaybackUrl"]');
@@ -259,7 +272,7 @@ export default function AdminPage() {
       await loadBunny();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Unable to upload video.");
-      setUploadProgress("Upload interrupted · refresh Bunny before retrying.");
+      setUploadProgress((err instanceof Error ? err.message : "Upload interrupted.") + " Select the same file to retry.");
       await loadBunny();
     } finally {
       setLoading(false);
@@ -586,7 +599,7 @@ export default function AdminPage() {
             <label>Upload Video File
               <input name="bunnyFile" type="file" accept="video/*,.mp4,.mov,.m4v,.webm" />
             </label>
-            <button type="button" onClick={uploadLocalVideo} disabled={!adminKey || loading}>Upload to Bunny</button>
+            <button type="button" onClick={uploadLocalVideo} disabled={!adminKey || loading}>{loading ? "Working…" : "Upload to Bunny"}</button>
           </div>
 
           <div className="bunnyImportBox">
@@ -595,7 +608,7 @@ export default function AdminPage() {
             </label>
             <button type="button" onClick={importRemoteVideo} disabled={!adminKey || loading || !importUrl}>Import URL</button>
           </div>
-          {uploadProgress && <p className="bunnyProgress">{uploadProgress}</p>}
+          {uploadProgress && <p className="bunnyProgress" role="status" aria-live="polite">{uploadProgress}</p>}
           <label>Existing Bunny Video
             <select value={selectedBunny} onChange={e => applyBunnyVideo(e.target.value)}>
               <option value="">Select a Bunny video...</option>
