@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { adminHeaders, checkAdminSession, rememberLegacyKey, signOutAdmin, type AccessMode } from "@/lib/admin-client";
+import { adminHeaders, checkAdminSession, rememberLegacyKey, signOutAdmin, requestActivationEmail, type AccessMode } from "@/lib/admin-client";
 
 type Film = {
   id: string;
@@ -494,11 +494,12 @@ export default function AdminPage() {
       <div className="panelHead"><h2>Access</h2><span>Secure administrator access</span></div>
       {accessMode === "checking" ? <p>Checking trusted device…</p> : accessMode === "trusted" ? (
         adminKey ? <div className="keyRow"><strong>Trusted device · signed in</strong><button type="button" onClick={() => void signOutAdmin().catch(() => setMessage("Sign out failed. Try again."))}>Sign out</button></div> :
-          <div className="keyRow"><span>Open your one-time activation email to trust this browser.</span></div>
+          <div className="keyRow"><button type="button" onClick={() => void requestActivationEmail().then(setMessage).catch(e => setMessage(e.message))}>Send activation email</button></div>
       ) : accessMode === "legacy" ? (
         <div className="keyRow">
           <input type="password" value={adminKey} onChange={e => setAdminKey(e.target.value)} placeholder="ADMIN_API_KEY" />
           <button onClick={() => { rememberLegacyKey(adminKey); loadData(); loadBunny(); }} disabled={!adminKey || loading}>Connect</button>
+          <button type="button" onClick={() => void requestActivationEmail().then(setMessage).catch(e => setMessage(e.message))}>Send activation email</button>
         </div>
       ) : <p>Unable to verify access. Reload the page to retry.</p>}
       {message && <div className="adminMessage">{message}</div>}

@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { db } from "../lib/db";
-import { authorized, tokenHash, validEnrollment, sameOriginMutation, redeemEnrollment, revokeSession, ADMIN_COOKIE } from "../lib/admin-auth";
+import { createEmailChallenge } from "../lib/admin-email";
+import { authorized, tokenHash, validEnrollment, sameOriginMutation, redeemEnrollment, revokeSession, redeemEmailChallenge, ADMIN_COOKIE } from "../lib/admin-auth";
 
 test("legacy auth and native mode fail closed without session", async () => {
   const vars = ["ADMIN_TRUSTED_DEVICE_ENABLED","ADMIN_DEVICE_ENROLLMENT_HASH","ADMIN_DEVICE_ENROLLMENT_EXPIRES_AT","ADMIN_API_KEY"] as const;
@@ -66,6 +67,31 @@ test("PostgreSQL enrollment is single-use, session works, expiry and revocation 
     await db.adminDeviceSession.deleteMany({ where: { tokenHash: { in: sessions } } });
     await db.adminDeviceEnrollment.deleteMany({ where: { tokenHash: hash } });
     for (const k of vars) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+    await db.$disconnect();
+  }
+});
+
+test("email challenge rate limit, one-use grant, expiry", async () => {
+  const now = new Date();
+  const hashes: string[] = [];
+  const sessions: string[] = [];
+  try {
+    const attempts = await Promise.all([createEmailChallenge(now), createEmailChallenge(now)]);
+    const tokens = attempts.filter((x): x is string => x !== null);
+    assert.equal(tokens.length, 1);
+    const token = tokens[0], hash = tokenHash(token); hashes.push(hash);
+    assert.equal(await createEmailChallenge(now), null);
+    const grants = await Promise.all([redeemEmailChallenge(token), redeemEmailChallenge(token)]);
+    const successful = grants.filter(x => x !== null);
+    assert.equal(successful.length, 1);
+    const grant = successful[0]!; sessions.push(tokenHash(grant.session));
+    assert.equal(await redeemEmailChallenge(token), null);
+    const old = randomBytes(32).toString("base64url"), oldHash = tokenHash(old); hashes.push(oldHash);
+    await db.adminEmailChallenge.create({ data: { tokenHash: oldHash, expiresAt: new Date(Date.now()-1000) } });
+    assert.equal(await redeemEmailChallenge(old), null);
+  } finally {
+    await db.adminDeviceSession.deleteMany({ where: { tokenHash: { in: sessions } } });
+    await db.adminEmailChallenge.deleteMany({ where: { tokenHash: { in: hashes } } });
     await db.$disconnect();
   }
 });

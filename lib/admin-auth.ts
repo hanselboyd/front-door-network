@@ -27,13 +27,13 @@ function requestToken(req: Request) {
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
 }
 export async function authorized(req: Request): Promise<boolean> {
-  if (accessConfigured()) {
+  const token = requestToken(req);
+  if (token) {
     if (!sameOriginMutation(req)) return false;
-    const token = requestToken(req);
-    if (!token) return false;
     const session = await db.adminDeviceSession.findUnique({ where: { tokenHash: tokenHash(token) } });
-    return Boolean(session && session.expiresAt > new Date());
+    if (session && session.expiresAt > new Date()) return true;
   }
+  if (accessConfigured()) return false;
   const key = req.headers.get("x-admin-key"), secret = process.env.ADMIN_API_KEY;
   if (!key || !secret) return false;
   const a = Buffer.from(key), b = Buffer.from(secret);
@@ -58,4 +58,22 @@ export async function redeemEnrollment(token: string) {
 export async function revokeSession(req: Request) {
   const token = requestToken(req);
   if (token) await db.adminDeviceSession.deleteMany({ where: { tokenHash: tokenHash(token) } });
+}
+
+export async function hasTrustedSession(req: Request) {
+  const token = requestToken(req);
+  if (!token) return false;
+  const session = await db.adminDeviceSession.findUnique({ where: { tokenHash: tokenHash(token) } });
+  return Boolean(session && session.expiresAt > new Date());
+}
+export async function redeemEmailChallenge(token: string) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const hash = tokenHash(token), now = new Date(), session = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(now.getTime() + SESSION_SECONDS * 1000);
+  return db.$transaction(async tx => {
+    const result = await tx.adminEmailChallenge.updateMany({ where: { tokenHash: hash, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });
+    if (result.count !== 1) return null;
+    await tx.adminDeviceSession.create({ data: { tokenHash: tokenHash(session), expiresAt } });
+    return { session, expiresAt };
+  });
 }

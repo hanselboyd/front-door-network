@@ -168,3 +168,12 @@ model AdminDeviceSession {
   createdAt DateTime @default(now())
   @@index([expiresAt])
 }
+
+model AdminEmailChallenge {
+  tokenHash String @id
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  usedAt DateTime?
+  @@index([createdAt])
+  @@index([expiresAt])
+}
