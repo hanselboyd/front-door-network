@@ -26,6 +26,7 @@ type Film = {
   featured: boolean;
   creator?: { name: string; slug: string } | null;
   shelfPlacements: { shelf: { name: string; slug: string } }[];
+  _count?: { likes: number };
 };
 
 type Shelf = { id: string; name: string; slug: string };
@@ -683,6 +684,7 @@ export default function AdminPage() {
                 {f.featured && <span>FEATURED</span>}
               </div>
               <p>{f.shelfPlacements.map(p => p.shelf.name).join(" · ") || "No shelf assigned"}</p>
+              <p className="adminLikeCount">{f._count?.likes ?? 0} web likes</p>
             </div>
             <div className="filmActions">
               <button type="button" onClick={() => editFilm(f)}>Edit</button>
