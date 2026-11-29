@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { requestActivationEmail } from "@/lib/admin-client";
 export default function ActivateAdmin() {
   const [token, setToken] = useState("");
   const [message, setMessage] = useState("");
@@ -25,7 +26,7 @@ export default function ActivateAdmin() {
   return <main className="controlRoom"><section className="adminPanel">
     <h1>Trust this browser</h1><p>Stay signed in to Front Door for 30 days. Continue only on your own device.</p>
     <button className="primaryAdmin" disabled={busy || !token} onClick={() => void activate()}>{busy ? "Verifying…" : "Trust this device"}</button>
-    {!token && <p>Open the original activation link from your email.</p>}
+    {!token && <button type="button" onClick={() => void requestActivationEmail().then(setMessage).catch(e => setMessage(e.message))}>Send activation email</button>}
     {message && <p role="alert">{message}</p>}
   </section></main>;
 }
