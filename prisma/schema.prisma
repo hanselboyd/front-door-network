@@ -93,6 +93,9 @@ model Submission {
   filmTitle         String
   synopsis          String
   filmUrl           String
+  reviewVideoId     String? @unique
+  posterArtworkId   String?
+  landscapeArtworkId String?
   trailerUrl        String?
   websiteUrl        String?
   socialUrl         String?
@@ -183,4 +186,18 @@ model FilmArtwork {
   mimeType  String
   bytes     Bytes
   createdAt DateTime @default(now())
+}
+
+model CreatorUpload {
+  id String @id @default(cuid())
+  accountId String
+  title String
+  videoId String? @unique
+  posterId String?
+  landscapeId String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  consumedAt DateTime?
+  @@index([accountId,createdAt])
+  @@index([createdAt])
 }
