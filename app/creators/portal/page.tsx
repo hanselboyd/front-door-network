@@ -7,6 +7,7 @@ type Submission = {
   filmTitle: string;
   synopsis: string;
   filmUrl: string;
+  reviewVideoId?: string | null;
   trailerUrl?: string | null;
   acnFilmId?: string | null;
   aiTools: string[];
@@ -171,7 +172,7 @@ export default function CreatorPortalPage() {
                     <h3>{s.filmTitle}</h3>
                     <small>Submitted {new Date(s.createdAt).toLocaleDateString()}</small>
                   </div>
-                  <a href={s.filmUrl} target="_blank" rel="noreferrer">SCREENING LINK ↗</a>
+                  {s.reviewVideoId ? <span>VIDEO UPLOADED FOR PRIVATE REVIEW</span> : <a href={s.filmUrl} target="_blank" rel="noreferrer">SCREENING LINK ↗</a>}
                 </div>
 
                 <p>{s.synopsis}</p>
