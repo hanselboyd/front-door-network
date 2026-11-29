@@ -1,3 +1,4 @@
+import { authorized } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -28,13 +29,9 @@ const FilmInput = z.object({
   publish: z.boolean().default(false),
 });
 
-function authorized(req: Request) {
-  const key = req.headers.get("x-admin-key");
-  return Boolean(process.env.ADMIN_API_KEY && key === process.env.ADMIN_API_KEY);
-}
 
 export async function GET(req: Request) {
-  if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const films = await db.film.findMany({
       orderBy: { createdAt: "desc" },
@@ -48,7 +45,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = FilmInput.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const data = parsed.data;
@@ -101,7 +98,7 @@ const FilmUpdate = FilmInput.partial().extend({
 });
 
 export async function PATCH(req: Request) {
-  if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const url = new URL(req.url);
@@ -187,7 +184,7 @@ export async function PATCH(req: Request) {
 
 
 export async function DELETE(req: Request) {
-  if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const url = new URL(req.url);

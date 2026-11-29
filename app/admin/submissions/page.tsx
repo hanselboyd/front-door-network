@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { adminHeaders, checkAdminSession, rememberLegacyKey, signOutAdmin, type AccessMode } from "@/lib/admin-client";
 
 type Submission = {
   id: string;
@@ -22,6 +23,7 @@ type Submission = {
 
 export default function AdminSubmissionsPage() {
   const [adminKey, setAdminKey] = useState("");
+  const [accessMode, setAccessMode] = useState<AccessMode>("checking");
   const [items, setItems] = useState<Submission[]>([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,7 +33,7 @@ export default function AdminSubmissionsPage() {
     setLoading(true);
     setMessage("");
     try {
-      const res = await fetch("/api/admin/submissions", { headers: { "x-admin-key": key }, cache: "no-store" });
+      const res = await fetch("/api/admin/submissions", { headers: adminHeaders(key), cache: "no-store" });
       const text = await res.text();
       let body: any = null;
       try { body = text ? JSON.parse(text) : null; } catch {}
@@ -45,9 +47,14 @@ export default function AdminSubmissionsPage() {
   }
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("frontdoor-admin-key") || "";
-    setAdminKey(saved);
-    if (saved) load(saved);
+    let active = true;
+    void checkAdminSession().then(({ mode, key }) => {
+      if (!active) return;
+      setAccessMode(mode);
+      setAdminKey(key);
+      if (key) { void load(key); }
+    });
+    return () => { active = false; };
   }, []);
 
   async function save(item: Submission) {
@@ -56,7 +63,7 @@ export default function AdminSubmissionsPage() {
     try {
       const res = await fetch(`/api/admin/submissions?id=${item.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: adminHeaders(adminKey, "application/json"),
         body: JSON.stringify({ status: item.status, notes: item.notes || null }),
       });
       const text = await res.text();
@@ -91,10 +98,15 @@ export default function AdminSubmissionsPage() {
 
     <section className="adminPanel">
       <div className="panelHead"><h2>Access</h2><span><a href="/admin">← Control Room</a></span></div>
-      <div className="keyRow">
-        <input type="password" value={adminKey} onChange={e => setAdminKey(e.target.value)} placeholder="ADMIN_API_KEY" />
-        <button onClick={() => { window.localStorage.setItem("frontdoor-admin-key", adminKey); load(); }} disabled={!adminKey || loading}>Connect</button>
-      </div>
+      {accessMode === "checking" ? <p>Checking trusted device…</p> : accessMode === "trusted" ? (
+        adminKey ? <div className="keyRow"><strong>Trusted device · signed in</strong><button type="button" onClick={() => void signOutAdmin().catch(() => setMessage("Sign out failed. Try again."))}>Sign out</button></div> :
+          <div className="keyRow"><span>Open your one-time activation email to trust this browser.</span></div>
+      ) : accessMode === "legacy" ? (
+        <div className="keyRow">
+          <input type="password" value={adminKey} onChange={e => setAdminKey(e.target.value)} placeholder="ADMIN_API_KEY" />
+          <button onClick={() => { rememberLegacyKey(adminKey); load(); }} disabled={!adminKey || loading}>Connect</button>
+        </div>
+      ) : <p>Unable to verify access. Reload the page to retry.</p>}
       {message && <div className="adminMessage">{message}</div>}
     </section>
 

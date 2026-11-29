@@ -1,11 +1,8 @@
+import { authorized } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-function authorized(req: Request) {
-  const key = req.headers.get("x-admin-key");
-  return Boolean(process.env.ADMIN_API_KEY && key === process.env.ADMIN_API_KEY);
-}
 
 function config() {
   const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID;
@@ -16,7 +13,7 @@ function config() {
 }
 
 export async function POST(req: Request) {
-  if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const { libraryId, apiKey, hostname } = config();

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { adminHeaders, checkAdminSession, rememberLegacyKey, signOutAdmin, type AccessMode } from "@/lib/admin-client";
 
 type Film = {
   id: string;
@@ -39,6 +40,7 @@ type BunnyVideo = {
 
 export default function AdminPage() {
   const [adminKey, setAdminKey] = useState("");
+  const [accessMode, setAccessMode] = useState<AccessMode>("checking");
   const [films, setFilms] = useState<Film[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [message, setMessage] = useState("");
@@ -56,8 +58,8 @@ export default function AdminPage() {
     setMessage("");
     try {
       const [filmsRes, shelvesRes] = await Promise.all([
-        fetch("/api/admin/films", { headers: { "x-admin-key": key }, cache: "no-store" }),
-        fetch("/api/admin/shelves", { headers: { "x-admin-key": key }, cache: "no-store" }),
+        fetch("/api/admin/films", { headers: adminHeaders(key), cache: "no-store" }),
+        fetch("/api/admin/shelves", { headers: adminHeaders(key), cache: "no-store" }),
       ]);
 
       const filmsText = await filmsRes.text();
@@ -92,11 +94,14 @@ export default function AdminPage() {
   }
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("frontdoor-admin-key");
-    if (saved) {
-      setAdminKey(saved);
-      loadData(saved);
-    }
+    let active = true;
+    void checkAdminSession().then(({ mode, key }) => {
+      if (!active) return;
+      setAccessMode(mode);
+      setAdminKey(key);
+      if (key) { void loadData(key); void loadBunny(key); }
+    });
+    return () => { active = false; };
   }, []);
 
   const publishedCount = useMemo(() => films.filter(f => f.status === "PUBLISHED" && f.rokuEnabled).length, [films]);
@@ -106,7 +111,7 @@ export default function AdminPage() {
     setBunnyStatus("Checking...");
     try {
       const res = await fetch("/api/admin/bunny/videos", {
-        headers: { "x-admin-key": key },
+        headers: adminHeaders(key),
         cache: "no-store",
       });
 
@@ -138,7 +143,7 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/admin/bunny/videos", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: adminHeaders(adminKey, "application/json"),
         body: JSON.stringify({ title }),
       });
 
@@ -182,7 +187,7 @@ export default function AdminPage() {
     try {
       const createRes = await fetch("/api/admin/bunny/videos", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: adminHeaders(adminKey, "application/json"),
         body: JSON.stringify({ title }),
       });
       const createText = await createRes.text();
@@ -195,10 +200,7 @@ export default function AdminPage() {
       setUploadProgress(`Uploading ${file.name} to Bunny...`);
       const uploadRes = await fetch(`/api/admin/bunny/upload/${created.guid}`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "x-admin-key": adminKey,
-        },
+        headers: adminHeaders(adminKey, "application/octet-stream"),
         body: file,
       });
       const uploadText = await uploadRes.text();
@@ -237,7 +239,7 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/admin/bunny/import", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: adminHeaders(adminKey, "application/json"),
         body: JSON.stringify({ url: importUrl.trim(), title: title || undefined }),
       });
       const text = await res.text();
@@ -302,7 +304,7 @@ export default function AdminPage() {
 
       const res = await fetch("/api/admin/films", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: adminHeaders(adminKey, "application/json"),
         body: JSON.stringify(payload),
       });
 
@@ -391,7 +393,7 @@ export default function AdminPage() {
     try {
       const res = await fetch(`/api/admin/films?id=${film.id}`, {
         method: action === "delete" ? "DELETE" : "PATCH",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: adminHeaders(adminKey, "application/json"),
         ...(action === "unpublish" ? { body: JSON.stringify({ publish: false, rokuEnabled: false }) } : {}),
         ...(action === "archive" ? { body: JSON.stringify({ status: "ARCHIVED", rokuEnabled: false }) } : {}),
       });
@@ -445,10 +447,10 @@ export default function AdminPage() {
     };
 
     try {
-      window.localStorage.setItem("frontdoor-admin-key", adminKey);
+      rememberLegacyKey(adminKey);
       const res = await fetch(editingFilmId ? `/api/admin/films?id=${editingFilmId}` : "/api/admin/films", {
         method: editingFilmId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        headers: adminHeaders(adminKey, "application/json"),
         body: JSON.stringify(payload),
       });
 
@@ -489,11 +491,16 @@ export default function AdminPage() {
     </header>
 
     <section className="adminPanel">
-      <div className="panelHead"><h2>Access</h2><span>Stored only in this browser</span></div>
-      <div className="keyRow">
-        <input type="password" value={adminKey} onChange={e => setAdminKey(e.target.value)} placeholder="ADMIN_API_KEY" />
-        <button onClick={() => { window.localStorage.setItem("frontdoor-admin-key", adminKey); loadData(); loadBunny(); }} disabled={!adminKey || loading}>Connect</button>
-      </div>
+      <div className="panelHead"><h2>Access</h2><span>Secure administrator access</span></div>
+      {accessMode === "checking" ? <p>Checking trusted device…</p> : accessMode === "trusted" ? (
+        adminKey ? <div className="keyRow"><strong>Trusted device · signed in</strong><button type="button" onClick={() => void signOutAdmin().catch(() => setMessage("Sign out failed. Try again."))}>Sign out</button></div> :
+          <div className="keyRow"><span>Open your one-time activation email to trust this browser.</span></div>
+      ) : accessMode === "legacy" ? (
+        <div className="keyRow">
+          <input type="password" value={adminKey} onChange={e => setAdminKey(e.target.value)} placeholder="ADMIN_API_KEY" />
+          <button onClick={() => { rememberLegacyKey(adminKey); loadData(); loadBunny(); }} disabled={!adminKey || loading}>Connect</button>
+        </div>
+      ) : <p>Unable to verify access. Reload the page to retry.</p>}
       {message && <div className="adminMessage">{message}</div>}
     </section>
 

@@ -157,3 +157,14 @@ model SponsorInquiry {
   @@index([status, createdAt])
   @@index([email])
 }
+
+model AdminDeviceEnrollment {
+  tokenHash String @id
+  redeemedAt DateTime @default(now())
+}
+model AdminDeviceSession {
+  tokenHash String @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([expiresAt])
+}
