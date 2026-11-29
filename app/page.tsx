@@ -24,7 +24,8 @@ export default async function Home() {
     });
   } catch {}
 
-  const liveFilms = shelves.flatMap((s) => s.placements.map((p: any) => p.film));
+  const visibleShelves = shelves.filter(s => s.placements.length > 0);
+  const liveFilms = visibleShelves.flatMap((s) => s.placements.map((p: any) => p.film));
   const featured = liveFilms.find((f: any) => f.featured) || liveFilms[0] || null;
 
   return <div className="wrap">
@@ -40,13 +41,16 @@ export default async function Home() {
     </nav>
 
     <main>
-      <section className="viewerHero" style={featured?.landscapeUrl || featured?.posterUrl ? {
-        backgroundImage: `linear-gradient(90deg,rgba(5,5,5,.98) 0%,rgba(5,5,5,.83) 42%,rgba(5,5,5,.28) 100%),url("${featured.landscapeUrl || featured.posterUrl}")`
-      } : undefined}>
+      <section className={featured ? "viewerHero viewerHeroFeatured" : "viewerHero"}>
+        {featured && (featured.landscapeUrl || featured.posterUrl) && <div className={featured.landscapeUrl ? "viewerHeroArtwork" : "viewerHeroArtwork viewerHeroPortrait"}>
+          {/* Preserve the complete supplied artwork; never cover it with synopsis text. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={featured.landscapeUrl || featured.posterUrl} alt={featured.title + " artwork"} fetchPriority="high" />
+        </div>}
         <div className="viewerHeroCopy">
           <div className="eyebrow">AI-NATIVE BROADCAST NETWORK</div>
           <h1>{featured ? featured.title : "THE FRONT DOOR TO AI CINEMA."}</h1>
-          <p>{featured?.synopsis || "Original films. New filmmakers. A curated network built for the age of artificial intelligence—on the web and on Roku."}</p>
+          {!featured && <p>Original films. New filmmakers. A curated network built for the age of artificial intelligence—on the web and on Roku.</p>}
           {featured && <div className="metaLine">
             {featured.releaseYear && <span>{featured.releaseYear}</span>}
             {featured.genre && <span>{featured.genre}</span>}
@@ -60,22 +64,21 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="networkStrip">
-        <div><strong>{liveFilms.length}</strong><span>LIVE TITLES</span></div>
-        <div><strong>{shelves.length || 6}</strong><span>PROGRAMMED SHELVES</span></div>
-        <div><strong>ROKU</strong><span>+ WEB DISTRIBUTION</span></div>
-        <div><strong>AI-NATIVE</strong><span>CURATED CINEMA</span></div>
-      </section>
+      {featured?.synopsis && <details className="featuredSynopsis">
+        <summary><span>Read synopsis</span><span className="synopsisChevron" aria-hidden="true" /></summary>
+        <p>{featured.synopsis}</p>
+      </details>}
 
       <section className="section" id="shelves">
         <div className="sectionHead"><h2>Now Broadcasting</h2><span>Curated AI cinema</span></div>
+        {visibleShelves.length === 0 && <p className="sectionCopy">New films coming soon.</p>}
         <div className="broadcastRows">
-          {shelves.map((s) => <div className="broadcastShelf" key={s.slug}>
+          {visibleShelves.map((s) => <div className="broadcastShelf" key={s.slug}>
             <div className="shelfTitle">
-              <div><span className="tag">SHELF</span><h3>{s.name}</h3></div>
+              <div><h3>{s.name}</h3></div>
               <p>{s.description}</p>
             </div>
-            {s.placements.length ? <div className="filmGrid">
+            <div className="filmGrid">
               {s.placements.map((p: any) => {
                 const f = p.film;
                 return <a className="filmCard" href={`/films/${f.slug}`} key={f.id}>
@@ -90,7 +93,7 @@ export default async function Home() {
                   </div>
                 </a>;
               })}
-            </div> : <div className="emptyShelf">Programming coming soon.</div>}
+            </div>
           </div>)}
         </div>
       </section>

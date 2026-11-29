@@ -61,6 +61,7 @@ model Film {
   creatorId        String?
   creator          Creator?      @relation(fields: [creatorId], references: [id], onDelete: SetNull)
   shelfPlacements  ShelfFilm[]
+  likes            FilmLike[]
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 }
@@ -183,4 +184,13 @@ model FilmArtwork {
   mimeType  String
   bytes     Bytes
   createdAt DateTime @default(now())
+}
+
+model FilmLike {
+  filmId String
+  viewerHash String
+  film Film @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([filmId, viewerHash])
+  @@index([viewerHash])
 }

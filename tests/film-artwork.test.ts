@@ -65,3 +65,29 @@ test("interrupted empty status-six record can be retried without permitting exis
   for (const status of [1,2,3,4,7,9,10,99]) assert.equal(canRetryBunnyUpload({...empty,status}),false);
   for (const existing of [{length:70},{encodeProgress:1},{hasOriginal:true},{originalHash:"existing"},{availableResolutions:"720p"},{length:undefined},{status:null}]) assert.equal(canRetryBunnyUpload({...empty,...existing}),false);
 });
+
+import { GET as readLike, PUT as writeLike } from "../app/api/films/[slug]/like/route";
+test("web likes are reversible, idempotent and restricted to published titles",async()=>{
+  const origin="https://frontdoormedia.org", slug="feedback-test-"+randomBytes(12).toString("hex");
+  const film=await db.film.create({data:{title:"Synthetic feedback test",slug,synopsis:"Synthetic",aiTools:[],status:"PUBLISHED",rokuEnabled:true}});
+  const ctx={params:Promise.resolve({slug})}, url=origin+"/api/films/"+slug+"/like";
+  try{
+    const initial=await readLike(new Request(url),ctx);
+    assert.equal(initial.status,200);
+    assert.equal((await initial.json()).liked,false);
+    const cookie=initial.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie);
+    const mutation=(liked:boolean,session=cookie,requestOrigin=origin)=>new Request(url,{method:"PUT",headers:{origin:requestOrigin,cookie:session||"","content-type":"application/json"},body:JSON.stringify({liked})});
+    assert.equal((await writeLike(mutation(true,cookie,"https://other.example"),ctx)).status,403);
+    assert.equal((await writeLike(mutation(true,""),ctx)).status,409);
+    const results=await Promise.all([writeLike(mutation(true),ctx),writeLike(mutation(true),ctx)]);
+    assert.ok(results.every(r=>r.status===200));
+    assert.equal(await db.filmLike.count({where:{filmId:film.id}}),1);
+    assert.equal((await (await readLike(new Request(url,{headers:{cookie}}),ctx)).json()).liked,true);
+    assert.equal((await writeLike(mutation(false),ctx)).status,200);
+    assert.equal(await db.filmLike.count({where:{filmId:film.id}}),0);
+    await db.film.update({where:{id:film.id},data:{status:"DRAFT"}});
+    assert.equal((await writeLike(mutation(true),ctx)).status,404);
+    assert.equal((await readLike(new Request(url),ctx)).status,404);
+  }finally{await db.film.delete({where:{id:film.id}});await db.$disconnect();}
+});
