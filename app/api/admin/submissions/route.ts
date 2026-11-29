@@ -1,14 +1,11 @@
+import { authorized } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 
-function authorized(req: Request) {
-  const key = req.headers.get("x-admin-key");
-  return Boolean(process.env.ADMIN_API_KEY && key === process.env.ADMIN_API_KEY);
-}
 
 export async function GET(req: Request) {
-  if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const submissions = await db.submission.findMany({
     orderBy: { createdAt: "desc" },
@@ -40,7 +37,7 @@ const UpdateInput = z.object({
 });
 
 export async function PATCH(req: Request) {
-  if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const id = new URL(req.url).searchParams.get("id");

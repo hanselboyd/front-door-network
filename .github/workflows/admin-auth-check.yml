@@ -1,0 +1,22 @@
+name: Admin auth checks
+on:
+  pull_request:
+    paths:
+      - "app/admin/**"
+      - "app/api/admin/**"
+      - "lib/admin-*.ts"
+      - "package.json"
+      - ".github/workflows/admin-auth-check.yml"
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npx tsc --noEmit
