@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { notFound } from "next/navigation";
+import FilmLikeButton from "@/app/components/FilmLikeButton";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,7 @@ export default async function FilmPage({ params }: { params: Promise<{ slug: str
             : <div className="playerUnavailable">Playback is not available for this title.</div>}
         </div>
 
+        <FilmLikeButton slug={film.slug} />
         <div className="filmInfo">
           <div>
             <span className="tag">SYNOPSIS</span>
