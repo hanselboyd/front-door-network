@@ -35,7 +35,7 @@ export async function GET(req: Request) {
   try {
     const films = await db.film.findMany({
       orderBy: { createdAt: "desc" },
-      include: { shelfPlacements: { include: { shelf: true }, orderBy: { sortOrder: "asc" } }, creator: true },
+      include: { shelfPlacements: { include: { shelf: true }, orderBy: { sortOrder: "asc" } }, creator: true, _count: { select: { likes: true } } },
     });
     return NextResponse.json(films);
   } catch (error) {
