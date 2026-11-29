@@ -177,3 +177,10 @@ model AdminEmailChallenge {
   @@index([createdAt])
   @@index([expiresAt])
 }
+
+model FilmArtwork {
+  id        String   @id
+  mimeType  String
+  bytes     Bytes
+  createdAt DateTime @default(now())
+}
