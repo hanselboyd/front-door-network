@@ -3,13 +3,14 @@ import { db } from "@/lib/db";
 import { getCreatorAccount } from "@/lib/creator-auth";
 export function reviewConfig() {
   const libraryId=process.env.BUNNY_REVIEW_LIBRARY_ID, apiKey=process.env.BUNNY_REVIEW_API_KEY, tokenKey=process.env.BUNNY_REVIEW_TOKEN_KEY;
-  if(process.env.CREATOR_UPLOAD_ENABLED!=="true" || process.env.BUNNY_REVIEW_SECURITY_VERIFIED!=="true" || !libraryId || !/^\d+$/.test(libraryId) || !apiKey || !tokenKey || !process.env.BUNNY_STREAM_LIBRARY_ID || libraryId===process.env.BUNNY_STREAM_LIBRARY_ID) return null;
+  if(process.env.BUNNY_REVIEW_SECURITY_VERIFIED!=="true" || !libraryId || !/^\d+$/.test(libraryId) || !apiKey || !tokenKey || !process.env.BUNNY_STREAM_LIBRARY_ID || libraryId===process.env.BUNNY_STREAM_LIBRARY_ID) return null;
   return {libraryId,apiKey,tokenKey};
 }
 export function pilotAllowed(accountId:string) {
   return (process.env.CREATOR_UPLOAD_ACCOUNT_IDS||"").split(",").map(v=>v.trim()).filter(Boolean).includes(accountId);
 }
 export async function uploadContext() {
+  if(process.env.CREATOR_UPLOAD_ENABLED!=="true")return null;
   const config=reviewConfig();
   if(!config) return null;
   const account=await getCreatorAccount();
