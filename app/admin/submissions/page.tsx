@@ -10,6 +10,9 @@ type Submission = {
   filmTitle: string;
   synopsis: string;
   filmUrl: string;
+  reviewVideoId?: string | null;
+  posterArtworkId?: string | null;
+  landscapeArtworkId?: string | null;
   trailerUrl?: string | null;
   websiteUrl?: string | null;
   socialUrl?: string | null;
@@ -120,7 +123,9 @@ export default function AdminSubmissionsPage() {
             <p>{item.creatorName} · {item.email}</p>
           </div>
           <div className="reviewLinks">
-            <a href={item.filmUrl} target="_blank" rel="noreferrer">FILM ↗</a>
+            <a href={item.filmUrl} target="_blank" rel="noreferrer">{item.reviewVideoId ? "PRIVATE SCREENING ↗" : "FILM ↗"}</a>
+            {item.posterArtworkId && <a href={"/api/artwork/"+item.posterArtworkId} target="_blank" rel="noreferrer">POSTER ↗</a>}
+            {item.landscapeArtworkId && <a href={"/api/artwork/"+item.landscapeArtworkId} target="_blank" rel="noreferrer">LANDSCAPE ↗</a>}
             {item.trailerUrl && <a href={item.trailerUrl} target="_blank" rel="noreferrer">TRAILER ↗</a>}
           </div>
         </div>
