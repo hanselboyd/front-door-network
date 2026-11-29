@@ -56,3 +56,12 @@ test("artwork upload requires trusted session; drafts are private; published art
     await db.$disconnect();
   }
 });
+
+import { canRetryBunnyUpload } from "../lib/bunny-upload-policy";
+test("interrupted empty status-six record can be retried without permitting existing media to be overwritten", () => {
+  const empty = {status:6,length:0,encodeProgress:0,hasOriginal:false,availableResolutions:""};
+  assert.equal(canRetryBunnyUpload(empty),true);
+  for (const status of [0,5,8]) assert.equal(canRetryBunnyUpload({...empty,status}),true);
+  for (const status of [1,2,3,4,7,9,10,99]) assert.equal(canRetryBunnyUpload({...empty,status}),false);
+  for (const existing of [{length:70},{encodeProgress:1},{hasOriginal:true},{originalHash:"existing"},{availableResolutions:"720p"},{length:undefined},{status:null}]) assert.equal(canRetryBunnyUpload({...empty,...existing}),false);
+});
