@@ -16,6 +16,7 @@ export async function GET() {
       filmTitle: true,
       synopsis: true,
       filmUrl: true,
+      reviewVideoId: true,
       trailerUrl: true,
       acnFilmId: true,
       aiTools: true,
