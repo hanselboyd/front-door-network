@@ -40,13 +40,16 @@ export default async function Home() {
     </nav>
 
     <main>
-      <section className="viewerHero" style={featured?.landscapeUrl || featured?.posterUrl ? {
-        backgroundImage: `linear-gradient(90deg,rgba(5,5,5,.98) 0%,rgba(5,5,5,.83) 42%,rgba(5,5,5,.28) 100%),url("${featured.landscapeUrl || featured.posterUrl}")`
-      } : undefined}>
+      <section className={featured ? "viewerHero viewerHeroFeatured" : "viewerHero"}>
+        {featured && (featured.landscapeUrl || featured.posterUrl) && <div className={featured.landscapeUrl ? "viewerHeroArtwork" : "viewerHeroArtwork viewerHeroPortrait"}>
+          {/* Preserve the complete supplied artwork; never cover it with synopsis text. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={featured.landscapeUrl || featured.posterUrl} alt={featured.title + " artwork"} fetchPriority="high" />
+        </div>}
         <div className="viewerHeroCopy">
           <div className="eyebrow">AI-NATIVE BROADCAST NETWORK</div>
           <h1>{featured ? featured.title : "THE FRONT DOOR TO AI CINEMA."}</h1>
-          <p>{featured?.synopsis || "Original films. New filmmakers. A curated network built for the age of artificial intelligence—on the web and on Roku."}</p>
+          {!featured && <p>Original films. New filmmakers. A curated network built for the age of artificial intelligence—on the web and on Roku.</p>}
           {featured && <div className="metaLine">
             {featured.releaseYear && <span>{featured.releaseYear}</span>}
             {featured.genre && <span>{featured.genre}</span>}
@@ -59,6 +62,11 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {featured?.synopsis && <details className="featuredSynopsis">
+        <summary><span>Read synopsis</span><span className="synopsisChevron" aria-hidden="true" /></summary>
+        <p>{featured.synopsis}</p>
+      </details>}
 
       <section className="networkStrip">
         <div><strong>{liveFilms.length}</strong><span>LIVE TITLES</span></div>
