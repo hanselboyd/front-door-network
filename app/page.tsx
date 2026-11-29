@@ -24,7 +24,8 @@ export default async function Home() {
     });
   } catch {}
 
-  const liveFilms = shelves.flatMap((s) => s.placements.map((p: any) => p.film));
+  const visibleShelves = shelves.filter(s => s.placements.length > 0);
+  const liveFilms = visibleShelves.flatMap((s) => s.placements.map((p: any) => p.film));
   const featured = liveFilms.find((f: any) => f.featured) || liveFilms[0] || null;
 
   return <div className="wrap">
@@ -70,13 +71,14 @@ export default async function Home() {
 
       <section className="section" id="shelves">
         <div className="sectionHead"><h2>Now Broadcasting</h2><span>Curated AI cinema</span></div>
+        {visibleShelves.length === 0 && <p className="sectionCopy">New films coming soon.</p>}
         <div className="broadcastRows">
-          {shelves.map((s) => <div className="broadcastShelf" key={s.slug}>
+          {visibleShelves.map((s) => <div className="broadcastShelf" key={s.slug}>
             <div className="shelfTitle">
-              <div><span className="tag">SHELF</span><h3>{s.name}</h3></div>
+              <div><h3>{s.name}</h3></div>
               <p>{s.description}</p>
             </div>
-            {s.placements.length ? <div className="filmGrid">
+            <div className="filmGrid">
               {s.placements.map((p: any) => {
                 const f = p.film;
                 return <a className="filmCard" href={`/films/${f.slug}`} key={f.id}>
@@ -91,7 +93,7 @@ export default async function Home() {
                   </div>
                 </a>;
               })}
-            </div> : <div className="emptyShelf">Programming coming soon.</div>}
+            </div>
           </div>)}
         </div>
       </section>
