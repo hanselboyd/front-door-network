@@ -44,3 +44,21 @@
 .sponsorPage{padding:0 0 80px}.sponsorHero{padding:84px 0 70px;border-bottom:1px solid var(--line);background:radial-gradient(circle at 78% 20%,rgba(216,255,62,.1),transparent 26%)}.sponsorHero h1{font-size:clamp(54px,8vw,108px);line-height:.9;letter-spacing:-.06em;max-width:1050px;margin:16px 0 22px}.sponsorHero p{max-width:760px;color:#aaa;font-size:20px;line-height:1.6}.sponsorInventory{padding:58px 0;border-bottom:1px solid var(--line)}.sponsorCards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.sponsorCards article{border:1px solid #222;background:#0a0a0a;padding:22px;min-height:240px}.sponsorCards article>span{font-size:11px;color:var(--accent);letter-spacing:.1em}.sponsorCards h3{font-size:24px;margin:40px 0 12px}.sponsorCards p{color:#8d8d86;line-height:1.55;font-size:14px}.sponsorPrinciples{display:grid;grid-template-columns:.8fr 1.2fr;gap:40px;padding:58px 0;border-bottom:1px solid var(--line)}.sponsorPrinciples h2{font-size:42px;line-height:1.05;letter-spacing:-.04em;margin:12px 0}.sponsorPrincipleGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.sponsorPrincipleGrid p{border-top:1px solid #242424;margin:0;padding:16px 0;color:#979790;line-height:1.55}.sponsorPrincipleGrid strong{display:block;color:#f0f0e9;margin-bottom:5px}.sponsorInquiry{display:grid;grid-template-columns:.8fr 1.2fr;gap:32px;padding:62px 0 0}.sponsorInquiryCopy h2{font-size:48px;line-height:1;letter-spacing:-.045em;margin:12px 0 16px}.sponsorInquiryCopy p{color:#92928c;line-height:1.6}.sponsorForm select{width:100%;background:#050505;border:1px solid #2b2b2b;color:#fff;padding:13px;margin-top:7px;font:inherit}
 @media(max-width:1000px){.sponsorCards{grid-template-columns:1fr 1fr}.sponsorPrinciples,.sponsorInquiry{grid-template-columns:1fr}}
 @media(max-width:620px){.publicFooter{align-items:flex-start;flex-direction:column}.sponsorHero h1{font-size:50px}.sponsorCards,.sponsorPrincipleGrid{grid-template-columns:1fr}.sponsorCards article{min-height:190px}}
+
+/* Artwork-first featured presentation: synopsis expands below, never on the image. */
+.viewerHeroFeatured{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);grid-template-areas:"copy artwork";gap:clamp(22px,4vw,58px);align-items:center;min-height:0;padding:38px 0;background:none}
+.viewerHeroFeatured .viewerHeroCopy{grid-area:copy;min-width:0;max-width:none}
+.viewerHeroFeatured .viewerHeroCopy h1{font-size:clamp(38px,5.4vw,80px);line-height:1.02;overflow-wrap:anywhere;margin:14px 0 16px}
+.viewerHeroArtwork{grid-area:artwork;min-width:0;aspect-ratio:16/9;background:#0a0a0a;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line)}
+.viewerHeroArtwork img{display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+.viewerHeroPortrait img{width:auto;max-width:100%;height:100%;max-height:100%}
+.viewerHeroFeatured .heroActions{margin-top:22px;align-items:center}
+.viewerHeroFeatured .heroActions .btn{margin-top:0}
+.featuredSynopsis{border-bottom:1px solid var(--line);padding:0;color:#c6c6bf}
+.featuredSynopsis summary{display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer;padding:17px 0;min-height:48px;font-size:14px;font-weight:700;color:var(--accent);list-style:none}
+.featuredSynopsis summary::-webkit-details-marker{display:none}
+.featuredSynopsis summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.synopsisChevron{display:block;width:10px;height:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:4px}
+.featuredSynopsis[open] .synopsisChevron{transform:rotate(225deg)}
+.featuredSynopsis p{max-width:76ch;margin:0 0 24px;line-height:1.65;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:800px){.viewerHeroFeatured{grid-template-columns:minmax(0,1fr);grid-template-areas:"artwork" "copy";padding:20px 0 24px;gap:20px}.viewerHeroFeatured .viewerHeroCopy h1{font-size:clamp(32px,8vw,54px)}.viewerHeroFeatured .heroActions{gap:10px;margin-top:18px}.viewerHeroFeatured .heroActions a{padding:12px 14px;font-size:12px}.viewerHeroPortrait{aspect-ratio:4/3}}
