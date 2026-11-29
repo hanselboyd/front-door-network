@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { timingSafeEqual } from "node:crypto";
 
 type AccessConfig = { issuer: string; audience: string; email: string; origin: string };
@@ -16,7 +16,7 @@ export function accessConfig(): AccessConfig | null {
 }
 
 let cached: { issuer: string; keys: ReturnType<typeof createRemoteJWKSet> } | undefined;
-export async function verifyAccessToken(token: string, config: AccessConfig, keys: ReturnType<typeof createRemoteJWKSet>) {
+export async function verifyAccessToken(token: string, config: AccessConfig, keys: JWTVerifyGetKey) {
   try {
     const { payload } = await jwtVerify(token, keys, {
       issuer: config.issuer, audience: config.audience, algorithms: ["RS256"],
