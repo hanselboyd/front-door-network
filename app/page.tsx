@@ -68,13 +68,6 @@ export default async function Home() {
         <p>{featured.synopsis}</p>
       </details>}
 
-      <section className="networkStrip">
-        <div><strong>{liveFilms.length}</strong><span>LIVE TITLES</span></div>
-        <div><strong>{shelves.length || 6}</strong><span>PROGRAMMED SHELVES</span></div>
-        <div><strong>ROKU</strong><span>+ WEB DISTRIBUTION</span></div>
-        <div><strong>AI-NATIVE</strong><span>CURATED CINEMA</span></div>
-      </section>
-
       <section className="section" id="shelves">
         <div className="sectionHead"><h2>Now Broadcasting</h2><span>Curated AI cinema</span></div>
         <div className="broadcastRows">
