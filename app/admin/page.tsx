@@ -167,6 +167,28 @@ export default function AdminPage() {
     }
   }
 
+  async function uploadArtwork(field: "posterUrl" | "landscapeUrl") {
+    const file = document.querySelector<HTMLInputElement>(`input[name="${field}File"]`)?.files?.[0];
+    if (!file || !file.size || file.size > 5 * 1024 * 1024) {
+      setMessage("Choose a JPG, PNG or WebP image under 5 MB.");
+      return;
+    }
+    setLoading(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/admin/artwork", {method:"POST",headers:adminHeaders(adminKey,"application/octet-stream"),body:file});
+      const data = await res.json();
+      if (!res.ok || !data.url) throw new Error(data.error || "Artwork upload failed.");
+      const input = document.querySelector<HTMLInputElement>(`input[name="${field}"]`);
+      if (input) input.value = data.url;
+      const picker = document.querySelector<HTMLInputElement>(`input[name="${field}File"]`);
+      if (picker) picker.value = "";
+      setMessage("Artwork uploaded. Save or Update Film to attach it to this title.");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Artwork upload failed.");
+    } finally { setLoading(false); }
+  }
+
   async function uploadLocalVideo() {
     const fileInput = document.querySelector<HTMLInputElement>('input[name="bunnyFile"]');
     const titleInput = document.querySelector<HTMLInputElement>('input[name="title"]');
@@ -182,21 +204,38 @@ export default function AdminPage() {
       return;
     }
 
+    const existing = bunnyVideos.find(v => v.guid === selectedBunny);
+    if (selectedBunny && (!existing || existing.title.trim().toLowerCase() !== title.toLowerCase() || ![0,5,8].includes(existing.status ?? -1) || (existing.length ?? 0) > 0 || (existing.encodeProgress ?? 0) > 0)) {
+      setMessage("Selected Bunny record is not an empty or failed upload for this title. Refresh Bunny and select the matching empty record.");
+      return;
+    }
+    if (!existing && bunnyVideos.some(v => v.title.trim().toLowerCase() === title.toLowerCase())) {
+      setMessage("A matching Bunny record already exists. Select it before retrying instead of creating a duplicate.");
+      return;
+    }
+    if (existing && !window.confirm(`Retry upload to existing Bunny record "${existing.title}"?`)) return;
     setLoading(true);
-    setUploadProgress("Creating Bunny video record...");
+    setUploadProgress(existing ? "Retrying existing Bunny record..." : "Creating Bunny video record...");
     try {
+      let created: any = existing;
+      if (!created) {
       const createRes = await fetch("/api/admin/bunny/videos", {
         method: "POST",
         headers: adminHeaders(adminKey, "application/json"),
         body: JSON.stringify({ title }),
       });
       const createText = await createRes.text();
-      let created: any = null;
       try { created = createText ? JSON.parse(createText) : null; } catch {}
       if (!createRes.ok || !created?.guid) {
         throw new Error(created?.error || createText || "Unable to create Bunny video record.");
       }
 
+      }
+      setSelectedBunny(created.guid);
+      const targetId = document.querySelector<HTMLInputElement>('input[name="bunnyVideoId"]');
+      const targetPlayback = document.querySelector<HTMLInputElement>('input[name="bunnyPlaybackUrl"]');
+      if (targetId) targetId.value = created.guid;
+      if (targetPlayback && created.playbackUrl) targetPlayback.value = created.playbackUrl;
       setUploadProgress(`Uploading ${file.name} to Bunny...`);
       const uploadRes = await fetch(`/api/admin/bunny/upload/${created.guid}`, {
         method: "PUT",
@@ -220,7 +259,8 @@ export default function AdminPage() {
       await loadBunny();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Unable to upload video.");
-      setUploadProgress("");
+      setUploadProgress("Upload interrupted · refresh Bunny before retrying.");
+      await loadBunny();
     } finally {
       setLoading(false);
     }
@@ -509,7 +549,14 @@ export default function AdminPage() {
       <form className="adminPanel filmForm" onSubmit={submitFilm}>
         <div className="panelHead"><h2>{editingFilmId ? "Edit Film" : "Add Film"}</h2><span>{editingFilmId ? "Update existing title" : "Draft or publish"}</span></div>
 
-        <label>Title<input name="title" required /></label>
+        <label>Title<input name="title" required onChange={e => {
+          const slug = e.currentTarget.form?.elements.namedItem("slug") as HTMLInputElement | null;
+          if (slug && !editingFilmId && (!slug.value || slug.dataset.auto === slug.value)) {
+            const value = e.currentTarget.value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+            slug.value = value;
+            slug.dataset.auto = value;
+          }
+        }} /></label>
         <label>Slug<input name="slug" required placeholder="my-ai-film" pattern="[a-z0-9-]+" /></label>
         <label>Synopsis<textarea name="synopsis" required rows={4} /></label>
 
@@ -579,7 +626,9 @@ export default function AdminPage() {
         </section>
 
         <label>Poster URL<input name="posterUrl" type="url" placeholder="Portrait poster artwork URL" /><span className="fieldNote">Use dedicated portrait key art when available.</span></label>
+        <div className="bunnyUploadBox"><label>Upload Poster (JPG, PNG, WebP · 5 MB max)<input name="posterUrlFile" type="file" accept="image/jpeg,image/png,image/webp" /></label><button type="button" disabled={!adminKey || loading} onClick={() => uploadArtwork("posterUrl")}>Upload Poster</button></div>
         <label>Landscape Artwork URL<input name="landscapeUrl" type="url" placeholder="16:9 hero artwork URL" /><span className="fieldNote">Use separate 16:9 artwork for Roku hero presentation.</span></label>
+        <div className="bunnyUploadBox"><label>Upload Landscape Artwork (JPG, PNG, WebP · 5 MB max)<input name="landscapeUrlFile" type="file" accept="image/jpeg,image/png,image/webp" /></label><button type="button" disabled={!adminKey || loading} onClick={() => uploadArtwork("landscapeUrl")}>Upload Landscape</button></div>
         <label>Trailer URL<input name="trailerUrl" type="url" placeholder="https://..." /></label>
 
         <div className="formTwo">
