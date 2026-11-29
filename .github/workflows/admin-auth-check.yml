@@ -22,6 +22,8 @@ jobs:
       - run: npx prisma generate
       - run: npx tsc --noEmit
       - run: npx tsx --test tests/admin-auth.test.ts
+        env:
+          DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
       - run: npm run build
         env:
           DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test

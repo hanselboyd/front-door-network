@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { adminHeaders, checkAdminSession, rememberLegacyKey, type AccessMode } from "@/lib/admin-client";
+import { adminHeaders, checkAdminSession, rememberLegacyKey, signOutAdmin, type AccessMode } from "@/lib/admin-client";
 
 type Film = {
   id: string;
@@ -492,9 +492,9 @@ export default function AdminPage() {
 
     <section className="adminPanel">
       <div className="panelHead"><h2>Access</h2><span>Secure administrator access</span></div>
-      {accessMode === "checking" ? <p>Checking trusted device…</p> : accessMode === "cloudflare" ? (
-        adminKey ? <div className="keyRow"><strong>Trusted device · signed in</strong><a href="/cdn-cgi/access/logout">Sign out</a></div> :
-          <div className="keyRow"><a href="/admin">Verify this device / reopen admin</a></div>
+      {accessMode === "checking" ? <p>Checking trusted device…</p> : accessMode === "trusted" ? (
+        adminKey ? <div className="keyRow"><strong>Trusted device · signed in</strong><button type="button" onClick={() => void signOutAdmin().catch(() => setMessage("Sign out failed. Try again."))}>Sign out</button></div> :
+          <div className="keyRow"><span>Open your one-time activation email to trust this browser.</span></div>
       ) : accessMode === "legacy" ? (
         <div className="keyRow">
           <input type="password" value={adminKey} onChange={e => setAdminKey(e.target.value)} placeholder="ADMIN_API_KEY" />
