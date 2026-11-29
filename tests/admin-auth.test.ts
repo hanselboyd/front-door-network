@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { authorized, tokenHash, validEnrollment, sameOriginMutation } from "../lib/admin-auth";
+import { db } from "../lib/db";
+import { authorized, tokenHash, validEnrollment, sameOriginMutation, redeemEnrollment, revokeSession, ADMIN_COOKIE } from "../lib/admin-auth";
 
 test("legacy auth and native mode fail closed without session", async () => {
   const vars = ["ADMIN_TRUSTED_DEVICE_ENABLED","ADMIN_DEVICE_ENROLLMENT_HASH","ADMIN_DEVICE_ENROLLMENT_EXPIRES_AT","ADMIN_API_KEY"] as const;
@@ -36,5 +37,35 @@ test("mutations require canonical origin", () => {
     assert.equal(sameOriginMutation(req(method, origin)), true);
     assert.equal(sameOriginMutation(req(method, "https://other.example")), false);
     assert.equal(sameOriginMutation(req(method)), false);
+  }
+});
+
+test("PostgreSQL enrollment is single-use, session works, expiry and revocation deny access", async () => {
+  const token = randomBytes(32).toString("base64url"), hash = tokenHash(token);
+  const vars = ["ADMIN_TRUSTED_DEVICE_ENABLED","ADMIN_DEVICE_ENROLLMENT_HASH","ADMIN_DEVICE_ENROLLMENT_EXPIRES_AT"] as const;
+  const saved = Object.fromEntries(vars.map(k => [k, process.env[k]]));
+  const sessions: string[] = [];
+  try {
+    process.env.ADMIN_TRUSTED_DEVICE_ENABLED = "true";
+    process.env.ADMIN_DEVICE_ENROLLMENT_HASH = hash;
+    process.env.ADMIN_DEVICE_ENROLLMENT_EXPIRES_AT = new Date(Date.now() + 60000).toISOString();
+    const attempts = await Promise.all([redeemEnrollment(token), redeemEnrollment(token)]);
+    const grants = attempts.filter(x => x !== null);
+    assert.equal(grants.length, 1);
+    const grant = grants[0]!;
+    sessions.push(tokenHash(grant.session));
+    assert.equal(await redeemEnrollment(token), null);
+    const request = new Request("https://frontdoormedia.org/api/admin/films", { headers: { cookie: ADMIN_COOKIE + "=" + grant.session } });
+    assert.equal(await authorized(request), true);
+    await db.adminDeviceSession.update({ where: { tokenHash: tokenHash(grant.session) }, data: { expiresAt: new Date(Date.now()-1000) } });
+    assert.equal(await authorized(request), false);
+    await db.adminDeviceSession.update({ where: { tokenHash: tokenHash(grant.session) }, data: { expiresAt: new Date(Date.now()+60000) } });
+    await revokeSession(request);
+    assert.equal(await authorized(request), false);
+  } finally {
+    await db.adminDeviceSession.deleteMany({ where: { tokenHash: { in: sessions } } });
+    await db.adminDeviceEnrollment.deleteMany({ where: { tokenHash: hash } });
+    for (const k of vars) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+    await db.$disconnect();
   }
 });
